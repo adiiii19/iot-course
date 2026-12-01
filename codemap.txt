@@ -1,0 +1,9 @@
+config.py     # Wi-Fi, MQTT address, secret move order, thresholds, timers
+gyro.py       # MPU6050 driver (I2C) + zero-offset calibration
+gesture.py    # PURE LOGIC: readings -> "LEFT"/"RIGHT"/"FORWARD"
+garage.py     # PURE LOGIC: state machine (Figure 2)
+lights.py     # 3 LEDs + blinking
+door.py       # servo
+web.py        # HTTP page + /open, /close, /status
+net.py        # Wi-Fi, NTP time, MQTT publishing
+main.py       # starts everything as uasyncio tasks
