@@ -1,0 +1,94 @@
+# garage.py - PURE LOGIC: state machine (Figure 2 of the plan)
+# Uses no hardware, so it can be tested on a PC (tests/test_logic.py).
+#
+#   LOCKED --1st correct move--> WAITING --all correct--> UNLOCKED --OPEN--> OPEN
+#     ^                            |                        |                |
+#     +--wrong move / pause--------+                        |         timer ends
+#     +--CLOSE / timeout------------------------------------+                v
+#     +--CLOSE------------------------------------------------------ OPEN_TOO_LONG
+#     +--CLOSE------------------------------------------------------ OPEN
+#
+# Every method returns a list of events (strings). Later the same events
+# are sent over MQTT.
+
+LOCKED = "LOCKED"
+WAITING = "WAITING"
+UNLOCKED = "UNLOCKED"
+OPEN = "OPEN"
+OPEN_TOO_LONG = "OPEN_TOO_LONG"
+
+try:
+    from time import ticks_diff as _diff
+except ImportError:
+    def _diff(a, b):
+        return a - b
+
+
+class Garage:
+    def __init__(self, secret, move_timeout_ms=5000, unlock_timeout_ms=30000,
+                 open_too_long_ms=20000, now_ms=0):
+        self.secret = tuple(secret)
+        self.move_timeout_ms = move_timeout_ms
+        self.unlock_timeout_ms = unlock_timeout_ms
+        self.open_too_long_ms = open_too_long_ms
+        self.state = LOCKED
+        self.progress = 0        # how many secret moves done correctly so far
+        self.wrong_tries = 0     # consecutive wrong attempts (for the alert)
+        self._since = now_ms     # when the current state / latest move started
+
+    @classmethod
+    def from_config(cls, now_ms=0):
+        import config
+        return cls(config.SECRET, config.MOVE_TIMEOUT_MS, config.UNLOCK_TIMEOUT_MS,
+                   config.OPEN_TOO_LONG_MS, now_ms)
+
+    def _go(self, state, now_ms, *events):
+        self.state = state
+        self._since = now_ms
+        return list(events)
+
+    def is_door_open(self):
+        return self.state in (OPEN, OPEN_TOO_LONG)
+
+    # ----- inputs -----
+    def on_move(self, move, now_ms):
+        if self.state == LOCKED:
+            self.progress = 0
+        elif self.state != WAITING:
+            return []                          # unlocked / open: moves are ignored
+        if move == self.secret[self.progress]:
+            self.progress += 1
+            if self.progress == len(self.secret):
+                self.progress = 0
+                self.wrong_tries = 0
+                return self._go(UNLOCKED, now_ms, "move_ok", "unlocked")
+            return self._go(WAITING, now_ms, "move_ok")
+        self.progress = 0
+        self.wrong_tries += 1
+        return self._go(LOCKED, now_ms, "wrong_key")
+
+    def on_open(self, now_ms):
+        if self.state == UNLOCKED:
+            return self._go(OPEN, now_ms, "opened")
+        if self.is_door_open():
+            return []
+        return ["open_denied"]
+
+    def on_close(self, now_ms):
+        if self.is_door_open():
+            return self._go(LOCKED, now_ms, "closed")
+        if self.state == UNLOCKED:
+            return self._go(LOCKED, now_ms, "locked")
+        return []
+
+    def tick(self, now_ms):
+        """Call regularly (e.g. 10 times per second): handles the timers."""
+        t = _diff(now_ms, self._since)
+        if self.state == WAITING and t > self.move_timeout_ms:
+            self.progress = 0
+            return self._go(LOCKED, now_ms, "move_timeout")
+        if self.state == UNLOCKED and t > self.unlock_timeout_ms:
+            return self._go(LOCKED, now_ms, "relocked")
+        if self.state == OPEN and t > self.open_too_long_ms:
+            return self._go(OPEN_TOO_LONG, now_ms, "open_too_long")
+        return []
