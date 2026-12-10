@@ -15,7 +15,7 @@ import gyro
 MODE = "live"
 
 g = gyro.create()
-print("WHO_AM_I = 0x%02X (genuine MPU6050: 0x68, clones may differ)" % g.who_am_i())
+print("WHO_AM_I = 0x%02X (LSM6DS33 should give 0x69)" % g.who_am_i())
 print("Calibrating, keep the sensor still...")
 print("Zero offset deg/s: x=%.2f y=%.2f z=%.2f" % g.calibrate(config.CALIBRATION_SAMPLES))
 

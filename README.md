@@ -15,5 +15,5 @@ Copy to the Pico (Thonny: File -> Save as -> Raspberry Pi Pico):
 | `test_door.py` | Pico | servo open/close, tuning the end positions | servo |
 | `test_offline.py` | Pico | everything together, OPEN/CLOSE from Thonny's Shell (o/c), moves also from the keyboard (l/r/f) | LEDs + servo (gyro optional) |
 
-Default pins (change in `config.py`): gyro SDA=GP0 SCL=GP1, LEDs red GP15 /
+Default pins (change in `config.py`): gyro (LSM6DS33, 3V3 power) SDA=GP0 SCL=GP1, LEDs red GP15 /
 yellow GP14 / green GP13, servo GP16 (power from VBUS 5V, connect grounds).
