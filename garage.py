@@ -1,12 +1,15 @@
 # garage.py - PURE LOGIC: state machine (Figure 2 of the plan)
 # Uses no hardware, so it can be tested on a PC (tests/test_logic.py).
 #
-#   LOCKED --1st correct move--> WAITING --all correct--> UNLOCKED --OPEN--> OPEN
-#     ^                            |                        |                |
-#     +--wrong move / pause--------+                        |         timer ends
-#     +--CLOSE / timeout------------------------------------+                v
-#     +--CLOSE------------------------------------------------------ OPEN_TOO_LONG
-#     +--CLOSE------------------------------------------------------ OPEN
+#   LOCKED --any 1st move--> WAITING --3 moves, all correct--> UNLOCKED --OPEN--> OPEN
+#     ^                        |                                  |                 |
+#     +--3 moves, wrong / pause+                                  |          timer ends
+#     +--CLOSE / timeout------------------------------------------+                 v
+#     +--CLOSE------------------------------------------------------------- OPEN_TOO_LONG
+#     +--CLOSE------------------------------------------------------------- OPEN
+#
+# The moves are collected and checked only when the whole sequence has been
+# entered. So the lights never reveal which single move was right or wrong.
 #
 # Every method returns a list of events (strings). Later the same events
 # are sent over MQTT.
@@ -32,7 +35,8 @@ class Garage:
         self.unlock_timeout_ms = unlock_timeout_ms
         self.open_too_long_ms = open_too_long_ms
         self.state = LOCKED
-        self.progress = 0        # how many secret moves done correctly so far
+        self.moves = []          # moves entered so far in this attempt
+        self.progress = 0        # how many moves entered so far (= len(self.moves))
         self.wrong_tries = 0     # consecutive wrong attempts (for the alert)
         self._since = now_ms     # when the current state / latest move started
 
@@ -47,23 +51,33 @@ class Garage:
         self._since = now_ms
         return list(events)
 
+    def _reset_moves(self):
+        self.moves = []
+        self.progress = 0
+
     def is_door_open(self):
         return self.state in (OPEN, OPEN_TOO_LONG)
 
     # ----- inputs -----
     def on_move(self, move, now_ms):
         if self.state == LOCKED:
-            self.progress = 0
+            self._reset_moves()                # a new attempt starts
         elif self.state != WAITING:
             return []                          # unlocked / open: moves are ignored
-        if move == self.secret[self.progress]:
-            self.progress += 1
-            if self.progress == len(self.secret):
-                self.progress = 0
-                self.wrong_tries = 0
-                return self._go(UNLOCKED, now_ms, "move_ok", "unlocked")
+
+        self.moves.append(move)
+        self.progress = len(self.moves)
+
+        if len(self.moves) < len(self.secret):
+            # any move (right or wrong) -> WAITING, yellow light
             return self._go(WAITING, now_ms, "move_ok")
-        self.progress = 0
+
+        # whole sequence entered -> check it now
+        correct = tuple(self.moves) == self.secret
+        self._reset_moves()
+        if correct:
+            self.wrong_tries = 0
+            return self._go(UNLOCKED, now_ms, "move_ok", "unlocked")
         self.wrong_tries += 1
         return self._go(LOCKED, now_ms, "wrong_key")
 
@@ -85,7 +99,7 @@ class Garage:
         """Call regularly (e.g. 10 times per second): handles the timers."""
         t = _diff(now_ms, self._since)
         if self.state == WAITING and t > self.move_timeout_ms:
-            self.progress = 0
+            self._reset_moves()
             return self._go(LOCKED, now_ms, "move_timeout")
         if self.state == UNLOCKED and t > self.unlock_timeout_ms:
             return self._go(LOCKED, now_ms, "relocked")
