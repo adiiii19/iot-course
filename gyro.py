@@ -1,22 +1,17 @@
 # gyro.py - LSM6DS33 gyroscope over I2C + zero-offset calibration
-# (Pololu LSM6DS33 board: I2C address 0x6B, or 0x6A if SA0 is tied to GND)
 import time
 
-_WHO_AM_I = 0x0F      # should read 0x69
-_CTRL2_G = 0x11       # gyro data rate + full scale
-_CTRL3_C = 0x12       # BDU, auto-increment, software reset
-_OUTX_L_G = 0x22      # 6 bytes: x, y, z, low byte first
-
-_WHO_AM_I_VALUE = 0x69
-_ODR_104HZ = 0x40     # gyro output data rate 104 Hz (we read at ~50 Hz)
-
-# full scale (deg/s) -> (CTRL2_G bits, sensitivity in mdps per LSB)
+_WHO_AM_I = 0x0F     # LSM6DS33 answers 0x69
+_CTRL2_G = 0x11      # gyro speed + range
+_CTRL3_C = 0x12      # common settings
+_OUTX_L_G = 0x22     # gyro data starts here (6 bytes, little-endian)
+_CTRL10_C = 0x19     # gyro axis enable
+# range (deg/s) -> (FS_G bits, deg/s per LSB)
 _RANGES = {
-    125: (0x02, 4.375),
-    245: (0x00, 8.75),
-    500: (0x04, 17.5),
-    1000: (0x08, 35.0),
-    2000: (0x0C, 70.0),
+    250:  (0b00, 0.00875),   # chip's real range is 245
+    500:  (0b01, 0.0175),
+    1000: (0b10, 0.035),
+    2000: (0b11, 0.070),
 }
 
 
@@ -26,22 +21,20 @@ def _s16(lo, hi):
 
 
 class LSM6DS33:
-    def __init__(self, i2c, addr=0x6B, range_dps=500):
+    def __init__(self, i2c, addr=0x6A, range_dps=500):
         found = i2c.scan()
         if addr not in found:
             raise OSError("LSM6DS33 not found at address 0x%02X, I2C scan: %s"
                           % (addr, [hex(a) for a in found]))
-        if range_dps not in _RANGES:
-            raise ValueError("GYRO_RANGE_DPS must be one of %s" % sorted(_RANGES))
         self.i2c = i2c
         self.addr = addr
-        self._w(_CTRL3_C, 0x01)       # software reset
-        time.sleep_ms(20)
-        self._w(_CTRL3_C, 0x44)       # BDU=1 (x/y/z from the same sample), IF_INC=1
-        bits, mdps = _RANGES[range_dps]
-        self._w(_CTRL2_G, _ODR_104HZ | bits)   # gyro on (starts powered down)
-        time.sleep_ms(100)            # gyro turn-on time
-        self.lsb_per_dps = 1000.0 / mdps
+        bits, self.dps_per_lsb = _RANGES[range_dps]
+        self._w(_CTRL3_C, 0x01)                 # software reset (clears old settings)
+        time.sleep_ms(50)
+        self._w(_CTRL3_C, 0x44)                 # BDU=1, auto-increment
+        self._w(_CTRL10_C, 0x38)                # gyro X/Y/Z axes ON
+        self._w(_CTRL2_G, 0x40 | (bits << 2))   # 104 Hz, gyro ON
+        time.sleep_ms(100)
         self.offset = (0.0, 0.0, 0.0)
 
     def _w(self, reg, val):
@@ -57,11 +50,11 @@ class LSM6DS33:
     def read(self):
         """Angular rate (deg/s) on axes x, y, z with the zero offset removed."""
         r = self.read_raw()
-        s = self.lsb_per_dps
+        s = self.dps_per_lsb
         o = self.offset
-        return (r[0] / s - o[0], r[1] / s - o[1], r[2] / s - o[2])
+        return (r[0] * s - o[0], r[1] * s - o[1], r[2] * s - o[2])
 
-    def calibrate(self, samples=200, delay_ms=10):
+    def calibrate(self, samples=200, delay_ms=5):
         """The sensor must be kept still! Measures the offset seen at rest."""
         sx = sy = sz = 0
         for _ in range(samples):
@@ -69,9 +62,9 @@ class LSM6DS33:
             sx += r[0]
             sy += r[1]
             sz += r[2]
-            time.sleep_ms(delay_ms)   # >= 1 sample period (104 Hz ~ 9.6 ms)
-        s = self.lsb_per_dps
-        self.offset = (sx / samples / s, sy / samples / s, sz / samples / s)
+            time.sleep_ms(delay_ms)
+        s = self.dps_per_lsb
+        self.offset = (sx / samples * s, sy / samples * s, sz / samples * s)
         return self.offset
 
 
@@ -81,4 +74,4 @@ def create():
     import config
     i2c = I2C(config.I2C_ID, sda=Pin(config.I2C_SDA), scl=Pin(config.I2C_SCL),
               freq=config.I2C_FREQ)
-    return LSM6DS33(i2c, config.GYRO_ADDR, config.GYRO_RANGE_DPS)
+    return LSM6DS33(i2c, config.MPU_ADDR, config.GYRO_RANGE_DPS)
