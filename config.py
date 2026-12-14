@@ -4,8 +4,8 @@
 I2C_ID = 0
 I2C_SDA = 0          # GP0
 I2C_SCL = 1          # GP1
-I2C_FREQ = 400_000
-GYRO_ADDR = 0x6B     # LSM6DS33: 0x6B (Pololu default), 0x6A if SA0 is tied to GND
+I2C_FREQ = 100_000
+MPU_ADDR = 0x6A      # 0x69 if the MPU6050's AD0 pin is tied to 3V3
 
 LED_RED = 15         # GP15
 LED_YELLOW = 14      # GP14
@@ -18,7 +18,7 @@ SERVO_STEP_US = 20       # movement per step
 SERVO_STEP_MS = 15       # pause between steps -> bigger = slower door
 
 # ---------- Gyro ----------
-GYRO_RANGE_DPS = 500     # 125 / 245 / 500 / 1000 / 2000
+GYRO_RANGE_DPS = 500     # 250 / 500 / 1000 / 2000
 GYRO_RATE_HZ = 50        # readings per second
 CALIBRATION_SAMPLES = 200
 
@@ -40,3 +40,4 @@ MOVE_TIMEOUT_MS = 5000      # too long a pause between moves -> back to locked
 UNLOCK_TIMEOUT_MS = 30000   # unlocked but door never opened -> lock again
 OPEN_TOO_LONG_MS = 20000    # door open too long -> red light blinks
 BLINK_MS = 300              # blink rate
+
