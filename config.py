@@ -12,8 +12,8 @@ LED_YELLOW = 14      # GP14
 LED_GREEN = 13       # GP13
 
 SERVO_PIN = 16       # GP16 (power the servo from VBUS 5V, connect grounds!)
-SERVO_CLOSED_US = 500    # pulse width when the door is closed (500 us = 0 degrees)
-SERVO_OPEN_US = 2500     # pulse width when the door is open (2500 us = 90 degrees)
+SERVO_CLOSED_US = 1000    # pulse width when the door is closed (500 us = 0 degrees)
+SERVO_OPEN_US = 2000     # pulse width when the door is open (2500 us = 90 degrees)
 SERVO_STEP_US = 20       # movement per step
 SERVO_STEP_MS = 15       # pause between steps -> bigger = slower door
 
