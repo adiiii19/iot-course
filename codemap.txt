@@ -6,5 +6,6 @@ lights.py     # 3 LEDs + blinking
 door.py       # servo
 web.py        # HTTP page + /open, /close, /status
 net.py        # Wi-Fi, NTP time, MQTT publishing
-main.py       # starts everything as uasyncio tasks
-wifi_secrets.py  # Wi-Fi name + password (not in git, see wifi_secrets_example.py)
+main.py       # starts everything: uasyncio tasks + gyro timer (50 Hz)
+wifi_secrets.py  # Wi-Fi name + password (not in git)
+tests/        # test_logic.py on the PC, test_*.py step by step on the Pico

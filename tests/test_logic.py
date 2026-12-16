@@ -108,18 +108,22 @@ def test_correct_sequence_unlocks():
     assert g.on_move(FORWARD, 2000) == ["move_ok", "unlocked"] and g.state == UNLOCKED
 
 
-def test_wrong_first_move():
+def test_wrong_first_move_not_revealed():
+    # a wrong move looks the same as a right one (yellow) until all 3 are entered
     g = garage()
-    assert g.on_move(RIGHT, 0) == ["wrong_key"]
+    assert g.on_move(RIGHT, 0) == ["move_ok"] and g.state == WAITING
+    assert g.on_move(RIGHT, 1000) == ["move_ok"] and g.state == WAITING
+    assert g.on_move(FORWARD, 2000) == ["wrong_key"]
     assert g.state == LOCKED and g.wrong_tries == 1
 
 
 def test_wrong_move_in_middle_resets():
     g = garage()
     g.on_move(LEFT, 0)
-    assert g.on_move(FORWARD, 500) == ["wrong_key"]
+    g.on_move(FORWARD, 500)
+    assert g.on_move(FORWARD, 1000) == ["wrong_key"]
     assert g.state == LOCKED and g.progress == 0
-    unlock(g, 1000)
+    unlock(g, 2000)
     assert g.state == UNLOCKED and g.wrong_tries == 0
 
 
@@ -183,9 +187,10 @@ def test_moves_ignored_while_open():
 
 def test_wrong_tries_accumulate():
     g = garage()
-    for t in range(3):
-        g.on_move(FORWARD, t * 1000)
-    assert g.wrong_tries == 3
+    for attempt in range(3):            # 3 whole wrong sequences
+        for i in range(3):
+            g.on_move(FORWARD, attempt * 10000 + i * 1000)
+    assert g.wrong_tries == 3 and g.state == LOCKED
 
 
 if __name__ == "__main__":

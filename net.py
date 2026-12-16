@@ -25,7 +25,7 @@ def connect_wifi():
     try:
         import wifi_secrets
     except ImportError:
-        log("wifi_secrets.py missing (copy wifi_secrets_example.py)")
+        log("wifi_secrets.py missing (SSID + PASSWORD, see README)")
         return None
     try:
         network.country("FI")

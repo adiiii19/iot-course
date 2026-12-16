@@ -1,11 +1,11 @@
 # config.py - all tunable values in one place
 
-# ---------- Pins (change to match your wiring) ----------
+# ---------- Pins (change to match wiring) ----------
 I2C_ID = 0
 I2C_SDA = 0          # GP0
 I2C_SCL = 1          # GP1
 I2C_FREQ = 100_000
-MPU_ADDR = 0x6A      # 0x69 if the MPU6050's AD0 pin is tied to 3V3
+GYRO_ADDR = 0x6A     # LSM6DS33: 0x6A if SA0 is tied to GND, 0x6B if SA0 is high
 
 LED_RED = 15         # GP15
 LED_YELLOW = 14      # GP14
@@ -13,7 +13,7 @@ LED_GREEN = 13       # GP13
 
 SERVO_PIN = 16       # GP16 (power the servo from VBUS 5V, connect grounds!)
 SERVO_CLOSED_US = 500    # pulse width when the door is closed (500 us = 0 degrees)
-SERVO_OPEN_US = 2500     # pulse width when the door is open (2500 us = 180 degrees)
+SERVO_OPEN_US = 2500     # pulse width when the door is open (2500 us = 90 degrees)
 SERVO_STEP_US = 20       # movement per step
 SERVO_STEP_MS = 15       # pause between steps -> bigger = slower door
 
@@ -43,7 +43,7 @@ BLINK_MS = 300              # blink rate
 
 # ---------- Network ----------
 # The Wi-Fi name and password go in wifi_secrets.py (not in git):
-# copy wifi_secrets_example.py -> wifi_secrets.py and fill it in.
+# SSID = "..." and PASSWORD = "..." (see README).
 WIFI_TIMEOUT_S = 15         # give up joining the Wi-Fi after this long
 AP_NAME = "GarageDemo"      # if the Wi-Fi fails, the Pico makes its own network
 AP_PASSWORD = "garage1234"  # (web page works there, MQTT does not)
