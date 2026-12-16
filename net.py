@@ -139,12 +139,20 @@ class Mqtt:
             self.dropped += 1
         self.queue.append(("%s/%s" % (config.MQTT_TOPIC, kind), json.dumps(data)))
 
+    SOCKET_TIMEOUT_S = 2    # a stuck send gives up after this -> reconnect
+
     def _connect(self):
+        t0 = time.ticks_ms()
         c = self._new_client()
-        c.connect()
+        try:
+            c.connect(timeout=self.SOCKET_TIMEOUT_S)   # newer umqtt.simple
+        except TypeError:
+            c.connect()                                # older umqtt.simple
+        c.sock.settimeout(self.SOCKET_TIMEOUT_S)
         self.client = c
         self._last_ping = time.ticks_ms()
-        log("MQTT connected to", config.MQTT_BROKER)
+        log("MQTT connected to", config.MQTT_BROKER,
+            "(%d ms)" % time.ticks_diff(time.ticks_ms(), t0))
 
     def _drop(self, e):
         log("MQTT error:", e)
@@ -162,19 +170,27 @@ class Mqtt:
                 try:
                     self._connect()
                 except Exception as e:
-                    log("MQTT connect failed:", e, "- retry in 5 s")
-                    await asyncio.sleep(5)
+                    log("MQTT connect failed:", e, "- retry in 10 s")
+                    self.client = None
+                    await asyncio.sleep(10)
                     continue
             try:
-                while self.queue:
+                t0 = time.ticks_ms()
+                n = 0
+                while self.queue and n < 20:    # at most 20 at a time -> others get turns
                     topic, msg = self.queue[0]
                     self.client.publish(topic, msg)
                     self.queue.pop(0)
                     self.sent += 1
+                    n += 1
                 if time.ticks_diff(time.ticks_ms(), self._last_ping) > 30000:
                     self.client.ping()          # keeps the connection alive
                     self.client.check_msg()     # reads the broker's answer
+                    self.client.sock.settimeout(self.SOCKET_TIMEOUT_S)
                     self._last_ping = time.ticks_ms()
+                took = time.ticks_diff(time.ticks_ms(), t0)
+                if took > 200:
+                    log("slow MQTT send: %d messages took %d ms" % (n, took))
             except Exception as e:
                 self._drop(e)
                 continue

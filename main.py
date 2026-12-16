@@ -15,6 +15,7 @@
 import sys
 import time
 import select
+import _thread
 import config
 import net
 import web
@@ -56,6 +57,9 @@ class App:
         self.detector = GestureDetector.from_config()
         self.mqtt = net.Mqtt()
         self.msg = "Locked. Do the secret moves."
+        self._lock = _thread.allocate_lock()
+        self._moves_in = []     # moves found by the gyro thread (core 1)
+        self._raw_in = []       # gyro readings for MQTT scenario B
         self.gyro = None
         try:
             import gyro
@@ -93,18 +97,45 @@ class App:
                 "wrong_tries": self.garage.wrong_tries}
 
     # ----- tasks -----
-    async def gyro_task(self):
+    def gyro_thread(self):
+        """Runs on the Pico's 2nd core: reads the gyro and finds the moves.
+        The network can never pause this, even when MQTT is slow."""
         period = 1000 // config.GYRO_RATE_HZ
         raw = config.MQTT_SCENARIO == "B"
         while True:
-            r = self.gyro.read()
-            if raw:     # scenario B: every reading goes to the server too
-                self.mqtt.publish("raw", {"x": round(r[0], 1), "y": round(r[1], 1),
-                                          "z": round(r[2], 1)})
-            m = self.detector.update(r, time.ticks_ms())
-            if m:
-                self.move(m)
-            await asyncio.sleep_ms(period)
+            t0 = time.ticks_ms()
+            try:
+                r = self.gyro.read()
+            except OSError as e:
+                print("gyro read error:", e)
+                time.sleep_ms(500)
+                continue
+            m = self.detector.update(r, t0)
+            if m or raw:
+                self._lock.acquire()
+                if m:
+                    self._moves_in.append(m)
+                if raw and len(self._raw_in) < 100:
+                    self._raw_in.append(r)
+                self._lock.release()
+            wait = period - time.ticks_diff(time.ticks_ms(), t0)
+            if wait > 0:
+                time.sleep_ms(wait)
+
+    async def gyro_task(self):
+        """Core 0: takes the moves from the gyro thread to the state machine."""
+        while True:
+            if self._moves_in or self._raw_in:
+                self._lock.acquire()
+                moves, self._moves_in = self._moves_in, []
+                raws, self._raw_in = self._raw_in, []
+                self._lock.release()
+                for m in moves:
+                    self.move(m)
+                for r in raws:      # scenario B: every reading goes to the server too
+                    self.mqtt.publish("raw", {"x": round(r[0], 1), "y": round(r[1], 1),
+                                              "z": round(r[2], 1)})
+            await asyncio.sleep_ms(20)
 
     async def control_task(self):
         """The only place that moves the door and changes lights -> no overlaps."""
@@ -177,6 +208,7 @@ class App:
         asyncio.create_task(self.input_task())
         asyncio.create_task(self.mqtt.run())
         if self.gyro:
+            _thread.start_new_thread(self.gyro_thread, ())
             asyncio.create_task(self.gyro_task())
         while True:
             await asyncio.sleep(1)
