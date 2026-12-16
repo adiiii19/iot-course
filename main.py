@@ -15,7 +15,7 @@
 import sys
 import time
 import select
-import _thread
+from machine import Timer
 import config
 import net
 import web
@@ -57,9 +57,10 @@ class App:
         self.detector = GestureDetector.from_config()
         self.mqtt = net.Mqtt()
         self.msg = "Locked. Do the secret moves."
-        self._lock = _thread.allocate_lock()
-        self._moves_in = []     # moves found by the gyro thread (core 1)
+        self._moves_in = []     # moves found by the gyro timer
         self._raw_in = []       # gyro readings for MQTT scenario B
+        self._raw = config.MQTT_SCENARIO == "B"
+        self._timer = None
         self.gyro = None
         try:
             import gyro
@@ -97,39 +98,26 @@ class App:
                 "wrong_tries": self.garage.wrong_tries}
 
     # ----- tasks -----
-    def gyro_thread(self):
-        """Runs on the Pico's 2nd core: reads the gyro and finds the moves.
-        The network can never pause this, even when MQTT is slow."""
-        period = 1000 // config.GYRO_RATE_HZ
-        raw = config.MQTT_SCENARIO == "B"
-        while True:
-            t0 = time.ticks_ms()
-            try:
-                r = self.gyro.read()
-            except OSError as e:
-                print("gyro read error:", e)
-                time.sleep_ms(500)
-                continue
-            m = self.detector.update(r, t0)
-            if m or raw:
-                self._lock.acquire()
-                if m:
-                    self._moves_in.append(m)
-                if raw and len(self._raw_in) < 100:
-                    self._raw_in.append(r)
-                self._lock.release()
-            wait = period - time.ticks_diff(time.ticks_ms(), t0)
-            if wait > 0:
-                time.sleep_ms(wait)
+    def gyro_tick(self, _timer):
+        """Timer callback, 50 times per second: reads the gyro and finds the moves.
+        MicroPython runs timer callbacks also while the network is waiting,
+        so a slow MQTT send cannot make us miss a move."""
+        try:
+            r = self.gyro.read()
+            m = self.detector.update(r, time.ticks_ms())
+            if m:
+                self._moves_in.append(m)
+            if self._raw and len(self._raw_in) < 100:
+                self._raw_in.append(r)
+        except Exception as e:      # an error here must never stop the program
+            print("gyro error:", e)
 
     async def gyro_task(self):
-        """Core 0: takes the moves from the gyro thread to the state machine."""
+        """Takes the moves from the gyro timer to the state machine."""
         while True:
             if self._moves_in or self._raw_in:
-                self._lock.acquire()
                 moves, self._moves_in = self._moves_in, []
                 raws, self._raw_in = self._raw_in, []
-                self._lock.release()
                 for m in moves:
                     self.move(m)
                 for r in raws:      # scenario B: every reading goes to the server too
@@ -208,10 +196,17 @@ class App:
         asyncio.create_task(self.input_task())
         asyncio.create_task(self.mqtt.run())
         if self.gyro:
-            _thread.start_new_thread(self.gyro_thread, ())
+            self._timer = Timer(period=1000 // config.GYRO_RATE_HZ, callback=self.gyro_tick)
             asyncio.create_task(self.gyro_task())
         while True:
             await asyncio.sleep(1)
 
 
-asyncio.run(App().run())
+app = App()
+try:
+    asyncio.run(app.run())
+finally:                    # Thonny's Stop -> timer off, door and lights left calm
+    if app._timer:
+        app._timer.deinit()
+    app.lights.show("OFF")
+    app.door.relax()
