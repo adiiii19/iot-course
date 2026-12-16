@@ -7,3 +7,4 @@ door.py       # servo
 web.py        # HTTP page + /open, /close, /status
 net.py        # Wi-Fi, NTP time, MQTT publishing
 main.py       # starts everything as uasyncio tasks
+wifi_secrets.py  # Wi-Fi name + password (not in git, see wifi_secrets_example.py)
