@@ -75,3 +75,4 @@ def create():
     i2c = I2C(config.I2C_ID, sda=Pin(config.I2C_SDA), scl=Pin(config.I2C_SCL),
               freq=config.I2C_FREQ)
     return LSM6DS33(i2c, config.GYRO_ADDR, config.GYRO_RANGE_DPS)
+
