@@ -124,7 +124,7 @@
         "minPoolSize": "0",
         "maxPoolSize": "100",
         "maxIdleTimeMS": "0",
-        "uri": "mongodb+srv://nodered:9BetbRBQN8fV8X5@garage.hbjv4mu.mongodb.net/",
+        "uri": "mongodb+srv://<db_username>:<db_password>@<cluster-host>/",
         "advanced": "{}",
         "uriTabActive": "tab-uri-advanced"
     },
