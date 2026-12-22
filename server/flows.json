@@ -13,11 +13,12 @@
         "rh": 0,
         "inputs": 0,
         "x": 120,
-        "y": 120,
+        "y": 220,
         "wires": [
             [
                 "garage_prepare",
-                "garage_debug_in"
+                "garage_debug_in",
+                "fa7d78a5854248bc"
             ]
         ]
     },
@@ -34,7 +35,7 @@
         "finalize": "",
         "libs": [],
         "x": 340,
-        "y": 60,
+        "y": 120,
         "wires": [
             [
                 "8d898024ce94d752"
@@ -52,8 +53,8 @@
         "tostatus": false,
         "complete": "payload",
         "targetType": "msg",
-        "x": 270,
-        "y": 300,
+        "x": 310,
+        "y": 60,
         "wires": []
     },
     {
@@ -67,8 +68,8 @@
         "tostatus": false,
         "complete": "payload",
         "targetType": "msg",
-        "x": 560,
-        "y": 240,
+        "x": 580,
+        "y": 60,
         "wires": []
     },
     {
@@ -83,13 +84,50 @@
         "maxTimeMS": "0",
         "handleDocId": false,
         "name": "",
-        "x": 460,
-        "y": 140,
+        "x": 540,
+        "y": 120,
         "wires": [
             [
                 "garage_debug_db"
             ]
         ]
+    },
+    {
+        "id": "fa7d78a5854248bc",
+        "type": "function",
+        "z": "garage_tab",
+        "name": "alert?",
+        "func": "// Turns garage events into e-mail alerts. Everything else is ignored.\nconst p = msg.payload;\nif (typeof p !== \"object\" || p === null) {\n    return null;\n}\nconst time = new Date().toLocaleString(\"en-GB\");\n\nif (p.event === \"open_too_long\") {\n    msg.topic = \"Garage alert: door open too long\";\n    msg.payload = \"The garage door has been open too long. Time: \" + time;\n    return msg;\n}\nif (p.event === \"wrong_key\" && p.wrong_tries >= 3) {\n    msg.topic = \"Garage alert: \" + p.wrong_tries + \" wrong key attempts\";\n    msg.payload = \"The gesture key was wrong \" + p.wrong_tries + \" times in a row. Time: \" + time;\n    return msg;\n}\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 300,
+        "wires": [
+            [
+                "db46c1284be0c220"
+            ]
+        ]
+    },
+    {
+        "id": "db46c1284be0c220",
+        "type": "e-mail",
+        "z": "garage_tab",
+        "server": "smtp.gmail.com",
+        "port": "465",
+        "authtype": "BASIC",
+        "saslformat": true,
+        "token": "oauth2Response.access_token",
+        "secure": true,
+        "tls": true,
+        "name": "all.test.projects26@gmail.com",
+        "dname": "",
+        "x": 570,
+        "y": 300,
+        "wires": []
     },
     {
         "id": "garage_broker",
@@ -129,11 +167,12 @@
         "uriTabActive": "tab-uri-advanced"
     },
     {
-        "id": "585571611f6c5448",
+        "id": "73f91e7fe1ecd132",
         "type": "global-config",
         "env": [],
         "modules": {
-            "node-red-contrib-mongodb4": "3.4.0"
+            "node-red-contrib-mongodb4": "3.4.0",
+            "node-red-node-email": "5.5.3"
         }
     }
 ]

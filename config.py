@@ -38,7 +38,7 @@ SIGN_FORWARD = 1           # 1 if a forward tilt gives a positive value, otherwi
 # ---------- Timers ----------
 MOVE_TIMEOUT_MS = 5000      # too long a pause between moves -> back to locked
 UNLOCK_TIMEOUT_MS = 30000   # unlocked but door never opened -> lock again
-OPEN_TOO_LONG_MS = 20000    # door open too long -> red light blinks
+OPEN_TOO_LONG_MS = 5000    # door open too long -> red light blinks
 BLINK_MS = 300              # blink rate
 
 # ---------- Network ----------
