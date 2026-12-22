@@ -1,0 +1,178 @@
+[
+    {
+        "id": "garage_mqtt_in",
+        "type": "mqtt in",
+        "z": "garage_tab",
+        "name": "Pico garage messages",
+        "topic": "iotcourse-garage-7f3k/#",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "garage_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 120,
+        "y": 220,
+        "wires": [
+            [
+                "garage_prepare",
+                "garage_debug_in",
+                "fa7d78a5854248bc"
+            ]
+        ]
+    },
+    {
+        "id": "garage_prepare",
+        "type": "function",
+        "z": "garage_tab",
+        "name": "prepare",
+        "func": "// One MQTT message from the Pico -> one MongoDB document.\nconst receivedMs = Date.now();\nconst p = msg.payload;\n\n// Ignore anything that is not our JSON (e.g. a stray test message).\nif (typeof p !== \"object\" || p === null || typeof p.seq !== \"number\") {\n    return null;\n}\n\nconst doc = Object.assign({}, p);\ndoc.kind = msg.topic.split(\"/\").pop();          // \"event\" or \"raw\"\ndoc.received_at = new Date(receivedMs);\ndoc.sent_at = p.t ? new Date(p.t) : null;       // t = 0 if the Pico clock was not set\ndoc.latency_ms = p.t ? receivedMs - p.t : null; // Pico -> broker -> Node-RED\n\nmsg.payload = [doc];    // mongodb4: array = arguments of insertOne(doc)\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 120,
+        "wires": [
+            [
+                "8d898024ce94d752"
+            ]
+        ]
+    },
+    {
+        "id": "garage_debug_in",
+        "type": "debug",
+        "z": "garage_tab",
+        "name": "debug: from Pico",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 310,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "garage_debug_db",
+        "type": "debug",
+        "z": "garage_tab",
+        "name": "debug: from MongoDB",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 580,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "8d898024ce94d752",
+        "type": "mongodb4",
+        "z": "garage_tab",
+        "clientNode": "560911b1ae4432e6",
+        "mode": "collection",
+        "collection": "messages",
+        "operation": "insertOne",
+        "output": "toArray",
+        "maxTimeMS": "0",
+        "handleDocId": false,
+        "name": "",
+        "x": 540,
+        "y": 120,
+        "wires": [
+            [
+                "garage_debug_db"
+            ]
+        ]
+    },
+    {
+        "id": "fa7d78a5854248bc",
+        "type": "function",
+        "z": "garage_tab",
+        "name": "alert?",
+        "func": "// Turns garage events into e-mail alerts. Everything else is ignored.\nconst p = msg.payload;\nif (typeof p !== \"object\" || p === null) {\n    return null;\n}\nconst time = new Date().toLocaleString(\"en-GB\");\n\nif (p.event === \"open_too_long\") {\n    msg.topic = \"Garage alert: door open too long\";\n    msg.payload = \"The garage door has been open too long. Time: \" + time;\n    return msg;\n}\nif (p.event === \"wrong_key\" && p.wrong_tries >= 3) {\n    msg.topic = \"Garage alert: \" + p.wrong_tries + \" wrong key attempts\";\n    msg.payload = \"The gesture key was wrong \" + p.wrong_tries + \" times in a row. Time: \" + time;\n    return msg;\n}\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 300,
+        "wires": [
+            [
+                "db46c1284be0c220"
+            ]
+        ]
+    },
+    {
+        "id": "db46c1284be0c220",
+        "type": "e-mail",
+        "z": "garage_tab",
+        "server": "smtp.gmail.com",
+        "port": "465",
+        "authtype": "BASIC",
+        "saslformat": true,
+        "token": "oauth2Response.access_token",
+        "secure": true,
+        "tls": true,
+        "name": "all.test.projects26@gmail.com",
+        "dname": "",
+        "x": 570,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "garage_broker",
+        "type": "mqtt-broker",
+        "name": "HiveMQ public",
+        "broker": "broker.hivemq.com",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true
+    },
+    {
+        "id": "560911b1ae4432e6",
+        "type": "mongodb4-client",
+        "name": "",
+        "protocol": "mongodb",
+        "hostname": "",
+        "port": "",
+        "dbName": "garage",
+        "appName": "",
+        "authSource": "",
+        "authMechanism": "DEFAULT",
+        "tls": false,
+        "tlsCAFile": "",
+        "tlsCertificateKeyFile": "",
+        "tlsInsecure": false,
+        "connectTimeoutMS": "30000",
+        "socketTimeoutMS": "0",
+        "minPoolSize": "0",
+        "maxPoolSize": "100",
+        "maxIdleTimeMS": "0",
+        "uri": "mongodb+srv://<db_username>:<db_password>@<cluster-host>/",
+        "advanced": "{}",
+        "uriTabActive": "tab-uri-advanced"
+    },
+    {
+        "id": "73f91e7fe1ecd132",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-mongodb4": "3.4.0",
+            "node-red-node-email": "5.5.3"
+        }
+    }
+]
