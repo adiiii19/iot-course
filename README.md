@@ -27,6 +27,11 @@ only when `MQTT_SCENARIO = "B"` in `config.py`). Every message has `seq` (runnin
 `t` (send time, Unix ms) for the throughput / latency measurements.
 In Thonny's Shell, `s` + Enter shows how many messages were sent, queued and dropped.
 
+## Cloud integration
+Pico -> MQTT (HiveMQ public broker) -> Node-RED (laptop, `server/flows.json`) -> MongoDB Atlas (free M0 cluster, database `garage`, collection `messages`).
+Node-RED adds `kind`, `received_at`, `sent_at` and `latency_ms` (receive time - Pico send time) to every message.
+Import `server/flows.json` in Node-RED and set your own Atlas connection string in the mongodb4 client node (not in git).
+
 | Test | Where | What it tests | Needs |
 |---|---|---|---|
 | `tests/test_logic.py` | PC: `python tests/test_logic.py` | gesture detection + state machine with simulated data | - |

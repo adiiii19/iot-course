@@ -1,0 +1,139 @@
+[
+    {
+        "id": "garage_mqtt_in",
+        "type": "mqtt in",
+        "z": "garage_tab",
+        "name": "Pico garage messages",
+        "topic": "iotcourse-garage-7f3k/#",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "garage_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 120,
+        "y": 120,
+        "wires": [
+            [
+                "garage_prepare",
+                "garage_debug_in"
+            ]
+        ]
+    },
+    {
+        "id": "garage_prepare",
+        "type": "function",
+        "z": "garage_tab",
+        "name": "prepare",
+        "func": "// One MQTT message from the Pico -> one MongoDB document.\nconst receivedMs = Date.now();\nconst p = msg.payload;\n\n// Ignore anything that is not our JSON (e.g. a stray test message).\nif (typeof p !== \"object\" || p === null || typeof p.seq !== \"number\") {\n    return null;\n}\n\nconst doc = Object.assign({}, p);\ndoc.kind = msg.topic.split(\"/\").pop();          // \"event\" or \"raw\"\ndoc.received_at = new Date(receivedMs);\ndoc.sent_at = p.t ? new Date(p.t) : null;       // t = 0 if the Pico clock was not set\ndoc.latency_ms = p.t ? receivedMs - p.t : null; // Pico -> broker -> Node-RED\n\nmsg.payload = [doc];    // mongodb4: array = arguments of insertOne(doc)\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 60,
+        "wires": [
+            [
+                "8d898024ce94d752"
+            ]
+        ]
+    },
+    {
+        "id": "garage_debug_in",
+        "type": "debug",
+        "z": "garage_tab",
+        "name": "debug: from Pico",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 270,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "garage_debug_db",
+        "type": "debug",
+        "z": "garage_tab",
+        "name": "debug: from MongoDB",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 560,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "8d898024ce94d752",
+        "type": "mongodb4",
+        "z": "garage_tab",
+        "clientNode": "560911b1ae4432e6",
+        "mode": "collection",
+        "collection": "messages",
+        "operation": "insertOne",
+        "output": "toArray",
+        "maxTimeMS": "0",
+        "handleDocId": false,
+        "name": "",
+        "x": 460,
+        "y": 140,
+        "wires": [
+            [
+                "garage_debug_db"
+            ]
+        ]
+    },
+    {
+        "id": "garage_broker",
+        "type": "mqtt-broker",
+        "name": "HiveMQ public",
+        "broker": "broker.hivemq.com",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true
+    },
+    {
+        "id": "560911b1ae4432e6",
+        "type": "mongodb4-client",
+        "name": "",
+        "protocol": "mongodb",
+        "hostname": "",
+        "port": "",
+        "dbName": "garage",
+        "appName": "",
+        "authSource": "",
+        "authMechanism": "DEFAULT",
+        "tls": false,
+        "tlsCAFile": "",
+        "tlsCertificateKeyFile": "",
+        "tlsInsecure": false,
+        "connectTimeoutMS": "30000",
+        "socketTimeoutMS": "0",
+        "minPoolSize": "0",
+        "maxPoolSize": "100",
+        "maxIdleTimeMS": "0",
+        "uri": "mongodb+srv://nodered:9BetbRBQN8fV8X5@garage.hbjv4mu.mongodb.net/",
+        "advanced": "{}",
+        "uriTabActive": "tab-uri-advanced"
+    },
+    {
+        "id": "585571611f6c5448",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-mongodb4": "3.4.0"
+        }
+    }
+]

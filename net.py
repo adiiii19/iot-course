@@ -134,6 +134,7 @@ class Mqtt:
         self.seq += 1
         data["seq"] = self.seq
         data["t"] = now_ms()
+        data["sc"] = config.MQTT_SCENARIO
         if len(self.queue) >= self.MAX_QUEUE:
             self.queue.pop(0)
             self.dropped += 1
