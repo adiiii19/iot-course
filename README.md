@@ -1,5 +1,5 @@
-# iot-course
-Smart garage door lock system
+# IoT-course- 2026(University of Oulu)
+Gesture-Key Garage Door with Door Monitor
 
 ## On the Pico
 
